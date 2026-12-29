@@ -1,0 +1,730 @@
+<!DOCTYPE html>
+<html lang="es" data-theme="light">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>EsSalud Master — Preparación Internado Médico</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%230d7a7f'/%3E%3Cpath d='M26 14h12v12h12v12H38v12H26V38H14V26h12z' fill='%23ffffff'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Backdrop móvil -->
+    <div id="sidebarBackdrop" class="sidebar-backdrop" aria-hidden="true"></div>
+
+    <!-- Navegación Lateral -->
+    <aside id="sidebar" class="sidebar" aria-label="Navegación principal">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 3v18M3 12h18"/>
+            <rect x="3" y="3" width="18" height="18" rx="4" stroke-opacity="0.35"/>
+          </svg>
+        </div>
+        <div class="brand-text">
+          <span class="brand-title">EsSalud Master</span>
+          <span class="brand-subtitle">Internado Médico · Perú</span>
+        </div>
+        <button id="closeSidebarBtn" class="icon-btn mobile-only" type="button" aria-label="Cerrar menú">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg>
+        </button>
+      </div>
+
+      <nav class="nav-list">
+        <button class="nav-item active" type="button" data-module="dashboard">
+          <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/></svg>
+          <span>Dashboard</span>
+        </button>
+
+        <button class="nav-item" type="button" data-module="checklist">
+          <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 11 3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
+          <span>Temas Rentables</span>
+          <span id="navTopicsBadge" class="nav-badge">0/0</span>
+        </button>
+
+        <button class="nav-item" type="button" data-module="quiz">
+          <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
+          <span>Simulacro y Banqueo</span>
+          <span id="navBankBadge" class="nav-badge">35</span>
+        </button>
+
+        <button class="nav-item" type="button" data-module="errors">
+          <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 9v4M12 17h.01"/><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/></svg>
+          <span>Cuaderno de Errores</span>
+          <span id="navErrorsBadge" class="nav-badge nav-badge-warn">0</span>
+        </button>
+
+        <button class="nav-item" type="button" data-module="exports">
+          <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+          <span>Anki y Obsidian</span>
+        </button>
+      </nav>
+
+      <div class="sidebar-footer">
+        <div class="mini-status">
+          <span class="status-dot" aria-hidden="true"></span>
+          <span>Offline · Guardado automático</span>
+        </div>
+        <button id="themeToggleSidebar" class="btn btn-ghost btn-block" type="button">
+          <svg id="themeIconSidebar" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3a7 7 0 0 0 9.79 9.79z"/></svg>
+          <span id="themeLabelSidebar">Modo oscuro</span>
+        </button>
+      </div>
+    </aside>
+
+    <!-- Contenido Principal -->
+    <div class="main-wrap">
+      <header class="topbar">
+        <div class="topbar-left">
+          <button id="openSidebarBtn" class="icon-btn mobile-only" type="button" aria-label="Abrir menú">
+            <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 6h18M3 12h18M3 18h18"/></svg>
+          </button>
+          <div>
+            <h1 id="pageTitle" class="page-title">Dashboard de Progreso</h1>
+            <p id="pageSubtitle" class="page-subtitle">Meta: 100 preguntas en 3 horas (1.8 min/pregunta)</p>
+          </div>
+        </div>
+        <div class="topbar-right">
+          <div class="topbar-pill" title="Racha de estudio consecutiva">
+            <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 2.5z"/></svg>
+            <span id="topbarStreak">0 días</span>
+          </div>
+          <button id="themeToggleTop" class="icon-btn" type="button" aria-label="Alternar modo claro u oscuro" title="Cambiar tema">
+            <svg id="themeIconTop" viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3a7 7 0 0 0 9.79 9.79z"/></svg>
+          </button>
+        </div>
+      </header>
+
+      <main class="content">
+        <!-- MÓDULO 1: DASHBOARD -->
+        <section id="module-dashboard" class="module active" aria-label="Dashboard de progreso">
+          <div class="grid-hero">
+            <div class="card hero-card">
+              <div class="hero-top">
+                <div>
+                  <span class="eyebrow">Progreso de Alta Rentabilidad</span>
+                  <h2 id="dashOverallPct" class="hero-number">0%</h2>
+                  <p id="dashOverallDesc" class="muted">0 de 0 temas dominados · 0 en repaso</p>
+                </div>
+                <div class="hero-ring" aria-hidden="true">
+                  <svg viewBox="0 0 96 96" class="ring-svg">
+                    <circle class="ring-bg" cx="48" cy="48" r="40"/>
+                    <circle id="dashRingFill" class="ring-fill" cx="48" cy="48" r="40" stroke-dasharray="251.33" stroke-dashoffset="251.33"/>
+                  </svg>
+                  <span id="dashRingLabel" class="ring-label">0%</span>
+                </div>
+              </div>
+              <div class="progress-track progress-lg" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="dashProgressBarWrap">
+                <div id="dashDominatedBar" class="progress-fill progress-primary" style="width:0%"></div>
+                <div id="dashReviewBar" class="progress-fill progress-amber" style="width:0%"></div>
+              </div>
+              <div class="legend-inline">
+                <span><i class="dot dot-primary"></i>Dominado</span>
+                <span><i class="dot dot-amber"></i>En repaso</span>
+                <span><i class="dot dot-muted"></i>Sin iniciar</span>
+              </div>
+            </div>
+
+            <div class="card countdown-card">
+              <div class="card-header-compact">
+                <span class="eyebrow">Cuenta Regresiva</span>
+                <button id="editExamDateBtn" class="btn-link" type="button">Configurar fecha</button>
+              </div>
+              <div class="countdown-body">
+                <span id="countdownDays" class="countdown-number">--</span>
+                <span id="countdownUnit" class="countdown-unit">días restantes</span>
+              </div>
+              <p id="examDateLabel" class="muted small">Fecha del examen: sin configurar</p>
+              <div id="examDateEditor" class="inline-editor hidden">
+                <input id="examDateInput" type="date" class="input" aria-label="Fecha del examen de EsSalud">
+                <div class="btn-row">
+                  <button id="saveExamDateBtn" class="btn btn-primary btn-sm" type="button">Guardar</button>
+                  <button id="cancelExamDateBtn" class="btn btn-ghost btn-sm" type="button">Cancelar</button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="kpi-grid">
+            <div class="card kpi-card">
+              <span class="kpi-label">Preguntas resueltas</span>
+              <strong id="kpiSolved" class="kpi-value">0</strong>
+              <span id="kpiSolvedSub" class="kpi-sub">Banco total: 35 preguntas</span>
+            </div>
+            <div class="card kpi-card">
+              <span class="kpi-label">Acierto global</span>
+              <strong id="kpiAccuracy" class="kpi-value">0%</strong>
+              <span id="kpiAccuracySub" class="kpi-sub">0 correctas · 0 incorrectas</span>
+            </div>
+            <div class="card kpi-card">
+              <span class="kpi-label">Racha de estudio</span>
+              <strong id="kpiStreak" class="kpi-value">0 días</strong>
+              <span id="kpiStreakSub" class="kpi-sub">Mejor racha: 0 días</span>
+            </div>
+            <div class="card kpi-card">
+              <span class="kpi-label">Errores pendientes</span>
+              <strong id="kpiPendingErrors" class="kpi-value">0</strong>
+              <span id="kpiErrorsSub" class="kpi-sub">0 superados (2 aciertos seguidos)</span>
+            </div>
+          </div>
+
+          <div class="grid-two-wide">
+            <div class="card">
+              <div class="card-header">
+                <div>
+                  <h3 class="card-title">Rendimiento por Área</h3>
+                  <p class="muted small">Detecta tus puntos débiles combinando acierto en preguntas y dominio del temario.</p>
+                </div>
+                <div class="segmented" id="chartMetricSwitch" role="tablist" aria-label="Métrica del gráfico">
+                  <button class="seg-btn active" type="button" data-metric="accuracy">Acierto %</button>
+                  <button class="seg-btn" type="button" data-metric="mastery">Temas %</button>
+                </div>
+              </div>
+              <div id="areaChartContainer" class="area-chart" aria-live="polite"></div>
+            </div>
+
+            <div class="card">
+              <div class="card-header">
+                <div>
+                  <h3 class="card-title">Enfoque Recomendado y Respaldo</h3>
+                  <p class="muted small">Acciones rápidas para tu sesión de hoy.</p>
+                </div>
+              </div>
+
+              <div id="weakestAreaBox" class="callout">
+                <strong class="callout-title">Punto débil detectado</strong>
+                <p id="weakestAreaText" class="small muted">Resuelve preguntas en Simulacro para calcular tu área con menor rendimiento.</p>
+              </div>
+
+              <div class="quick-actions">
+                <button id="quickStartQuizBtn" class="btn btn-primary btn-block" type="button">Iniciar simulacro rápido (10 preguntas)</button>
+                <button id="quickReviewErrorsBtn" class="btn btn-secondary btn-block" type="button">Repasar errores pendientes</button>
+              </div>
+
+              <hr class="divider">
+
+              <div class="backup-section">
+                <h4 class="mini-heading">Copia de seguridad (JSON)</h4>
+                <p class="muted small">Todo se guarda en este navegador. Exporta un respaldo periódico para no perder tu progreso.</p>
+                <div class="btn-row wrap">
+                  <button id="exportBackupBtn" class="btn btn-outline btn-sm" type="button">
+                    <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+                    Exportar respaldo
+                  </button>
+                  <label class="btn btn-outline btn-sm file-label">
+                    <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+                    Importar respaldo
+                    <input id="importBackupInput" type="file" accept=".json,application/json" hidden>
+                  </label>
+                  <button id="resetProgressBtn" class="btn btn-ghost-danger btn-sm" type="button">Reiniciar progreso</button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <h3 class="card-title">Historial Reciente de Simulacros</h3>
+                <p class="muted small">Últimas sesiones registradas en este dispositivo.</p>
+              </div>
+            </div>
+            <div id="recentSessionsContainer"></div>
+          </div>
+        </section>
+
+        <!-- MÓDULO 2: CHECKLIST DE TEMAS RENTABLES -->
+        <section id="module-checklist" class="module" aria-label="Checklist de temas rentables">
+          <div class="card toolbar-card">
+            <div class="toolbar-grid">
+              <div class="search-wrap">
+                <svg class="search-icon" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+                <input id="topicSearchInput" type="search" class="input input-search" placeholder="Buscar tema o perla clave (ej. preeclampsia, TBC, RCP)...">
+              </div>
+              <select id="topicAreaFilter" class="select" aria-label="Filtrar por área">
+                <option value="ALL">Todas las áreas</option>
+              </select>
+              <select id="topicStatusFilter" class="select" aria-label="Filtrar por estado">
+                <option value="ALL">Todos los estados</option>
+                <option value="sin_iniciar">Sin iniciar</option>
+                <option value="en_repaso">En repaso</option>
+                <option value="dominado">Dominado</option>
+              </select>
+            </div>
+            <div class="toolbar-actions">
+              <span id="topicCountLabel" class="muted small">Mostrando 0 temas</span>
+              <div class="btn-row wrap">
+                <button id="topicsCopyMdBtn" class="btn btn-outline btn-sm" type="button">Copiar resumen en Markdown</button>
+                <button id="topicsExportAnkiBtn" class="btn btn-outline btn-sm" type="button">Exportar temas a CSV (Anki)</button>
+                <button id="topicsExportErrorsAnkiBtn" class="btn btn-outline btn-sm" type="button">Exportar errores a CSV para Anki</button>
+                <button id="openAddTopicModalBtn" class="btn btn-primary btn-sm" type="button">+ Añadir tema</button>
+              </div>
+            </div>
+          </div>
+
+          <div id="topicsSummaryChips" class="area-chips"></div>
+          <div id="topicsListContainer" class="topics-grid"></div>
+        </section>
+
+        <!-- MÓDULO 3: MODO SIMULACRO Y BANQUEO INVERSO -->
+        <section id="module-quiz" class="module" aria-label="Modo simulacro y banqueo inverso">
+          <!-- Vista de configuración -->
+          <div id="quizSetupView" class="quiz-setup">
+            <div class="card setup-card">
+              <div class="card-header">
+                <div>
+                  <h2 class="card-title">Configurar Sesión</h2>
+                  <p class="muted small">El examen real de EsSalud consta de 100 preguntas en 180 minutos (1.8 min por pregunta).</p>
+                </div>
+                <div class="btn-row wrap">
+                  <button id="openAddQuestionModalBtn" class="btn btn-outline btn-sm" type="button">+ Nueva pregunta</button>
+                  <button id="openImportQuestionsModalBtn" class="btn btn-outline btn-sm" type="button">Importar JSON / CSV</button>
+                </div>
+              </div>
+
+              <div class="form-grid">
+                <div class="field">
+                  <label class="label">Modalidad</label>
+                  <div class="mode-cards">
+                    <label class="mode-card">
+                      <input type="radio" name="quizMode" value="study" checked>
+                      <span class="mode-card-body">
+                        <strong>Modo Estudio</strong>
+                        <small>Explicación detallada inmediata y descarte de distractores al responder.</small>
+                      </span>
+                    </label>
+                    <label class="mode-card">
+                      <input type="radio" name="quizMode" value="exam">
+                      <span class="mode-card-body">
+                        <strong>Modo Simulacro</strong>
+                        <small>Temporizador real (1.8 min/pregunta). Respuestas y desglose al finalizar.</small>
+                      </span>
+                    </label>
+                  </div>
+                </div>
+
+                <div class="form-row-three">
+                  <div class="field">
+                    <label for="quizAreaSelect" class="label">Área</label>
+                    <select id="quizAreaSelect" class="select">
+                      <option value="ALL">Todas las áreas (Mixto)</option>
+                    </select>
+                  </div>
+                  <div class="field">
+                    <label for="quizFilterSelect" class="label">Origen de preguntas</label>
+                    <select id="quizFilterSelect" class="select">
+                      <option value="all">Todo el banco</option>
+                      <option value="difficult">Solo marcadas como difíciles</option>
+                      <option value="pending_errors">Solo errores pendientes</option>
+                      <option value="unanswered">Solo no respondidas aún</option>
+                    </select>
+                  </div>
+                  <div class="field">
+                    <label for="quizCountSelect" class="label">Cantidad</label>
+                    <select id="quizCountSelect" class="select">
+                      <option value="5">5 preguntas (9 min)</option>
+                      <option value="10" selected>10 preguntas (18 min)</option>
+                      <option value="20">20 preguntas (36 min)</option>
+                      <option value="35">35 preguntas (63 min)</option>
+                      <option value="ALL">Todas las disponibles</option>
+                    </select>
+                  </div>
+                </div>
+
+                <label class="check-inline">
+                  <input id="quizShuffleToggle" type="checkbox" checked>
+                  <span>Aleatorizar orden de preguntas</span>
+                </label>
+              </div>
+
+              <div class="setup-footer">
+                <div id="quizAvailableInfo" class="muted small">35 preguntas disponibles con estos filtros.</div>
+                <button id="startQuizBtn" class="btn btn-primary btn-lg" type="button">Comenzar sesión</button>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="card-header">
+                <div>
+                  <h3 class="card-title">Resumen del Banco de Preguntas</h3>
+                  <p class="muted small">Incluye preguntas base de estilo caso clínico EsSalud más las que añadas manualmente o importes.</p>
+                </div>
+                <button id="exportBankJsonBtn" class="btn btn-ghost btn-sm" type="button">Descargar banco JSON</button>
+              </div>
+              <div id="bankBreakdownGrid" class="bank-grid"></div>
+            </div>
+          </div>
+
+          <!-- Vista de sesión activa -->
+          <div id="quizActiveView" class="quiz-active hidden">
+            <div class="card quiz-topbar">
+              <div class="quiz-progress-meta">
+                <span id="quizModeBadge" class="badge badge-teal">Modo Estudio</span>
+                <span id="quizProgressText" class="strong">Pregunta 1 de 10</span>
+              </div>
+              <div class="quiz-topbar-right">
+                <div id="quizTimerBox" class="timer-pill hidden" aria-live="off">
+                  <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
+                  <span id="quizTimerDisplay">18:00</span>
+                </div>
+                <button id="quizExitBtn" class="btn btn-ghost btn-sm" type="button">Salir</button>
+              </div>
+            </div>
+
+            <div class="progress-track">
+              <div id="quizProgressBar" class="progress-fill progress-primary" style="width:10%"></div>
+            </div>
+
+            <div class="quiz-layout">
+              <div class="card question-card">
+                <div class="question-meta">
+                  <div class="question-tags">
+                    <span id="qAreaBadge" class="badge badge-soft">Área</span>
+                    <span id="qTopicBadge" class="badge badge-outline">Tema</span>
+                  </div>
+                  <button id="toggleDifficultBtn" class="btn btn-difficult btn-sm" type="button" aria-pressed="false">
+                    <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z"/><line x1="4" y1="22" x2="4" y2="15"/></svg>
+                    <span id="toggleDifficultText">Marcar pregunta difícil</span>
+                  </button>
+                </div>
+
+                <h2 id="qStem" class="question-stem"></h2>
+                <div id="qOptions" class="options-list" role="radiogroup" aria-label="Alternativas"></div>
+
+                <div id="qExplanationBox" class="explanation-box hidden">
+                  <div class="exp-header">
+                    <strong id="expVerdict" class="exp-verdict"></strong>
+                    <span id="expSource" class="muted small"></span>
+                  </div>
+                  <p id="expCorrectText" class="exp-body"></p>
+                  <div id="expDistractorsWrap" class="exp-distractors">
+                    <h4>Descarte de distractores principales</h4>
+                    <ul id="expDistractorsList"></ul>
+                  </div>
+                </div>
+
+                <div class="question-actions">
+                  <button id="qPrevBtn" class="btn btn-outline" type="button">Anterior</button>
+                  <div class="btn-row">
+                    <button id="qNextBtn" class="btn btn-primary" type="button">Siguiente</button>
+                    <button id="qFinishBtn" class="btn btn-primary hidden" type="button">Finalizar simulacro</button>
+                  </div>
+                </div>
+              </div>
+
+              <aside class="card quiz-nav-card">
+                <h4 class="mini-heading">Mapa de preguntas</h4>
+                <div id="quizNavGrid" class="qnav-grid"></div>
+                <div class="qnav-legend">
+                  <span><i class="dot dot-primary"></i>Actual / Respondida</span>
+                  <span><i class="dot dot-amber"></i>Difícil</span>
+                </div>
+              </aside>
+            </div>
+          </div>
+
+          <!-- Vista de reporte final -->
+          <div id="quizReportView" class="quiz-report hidden">
+            <div class="card report-hero">
+              <div>
+                <span class="eyebrow">Reporte Final</span>
+                <h2 id="reportScoreTitle" class="hero-number">0 / 0</h2>
+                <p id="reportSummaryText" class="muted">Resumen de la sesión completada.</p>
+              </div>
+              <div class="report-kpis">
+                <div class="mini-kpi">
+                  <span>Puntaje %</span>
+                  <strong id="reportPct">0%</strong>
+                </div>
+                <div class="mini-kpi">
+                  <span>Tiempo total</span>
+                  <strong id="reportTotalTime">0:00</strong>
+                </div>
+                <div class="mini-kpi">
+                  <span>Tiempo promedio</span>
+                  <strong id="reportAvgTime">0s</strong>
+                </div>
+              </div>
+            </div>
+
+            <div class="card">
+              <h3 class="card-title">Desglose por Área</h3>
+              <div id="reportAreaBreakdown" class="area-chart"></div>
+            </div>
+
+            <div class="card">
+              <div class="card-header">
+                <h3 class="card-title">Revisión de Respuestas</h3>
+                <div class="btn-row wrap">
+                  <button id="reportReviewErrorsBtn" class="btn btn-secondary btn-sm" type="button">Ir al cuaderno de errores</button>
+                  <button id="reportNewQuizBtn" class="btn btn-primary btn-sm" type="button">Nuevo simulacro</button>
+                </div>
+              </div>
+              <div id="reportQuestionsList" class="report-list"></div>
+            </div>
+          </div>
+        </section>
+
+        <!-- MÓDULO 4: CUADERNO DE ERRORES -->
+        <section id="module-errors" class="module" aria-label="Cuaderno de errores y repetición espaciada">
+          <div class="kpi-grid">
+            <div class="card kpi-card">
+              <span class="kpi-label">Errores pendientes</span>
+              <strong id="errKpiPending" class="kpi-value">0</strong>
+              <span class="kpi-sub">Requieren 2 aciertos seguidos</span>
+            </div>
+            <div class="card kpi-card">
+              <span class="kpi-label">En progreso (1/2)</span>
+              <strong id="errKpiProgress" class="kpi-value">0</strong>
+              <span class="kpi-sub">A un acierto de superarse</span>
+            </div>
+            <div class="card kpi-card">
+              <span class="kpi-label">Superadas</span>
+              <strong id="errKpiMastered" class="kpi-value">0</strong>
+              <span class="kpi-sub">2 aciertos consecutivos</span>
+            </div>
+            <div class="card kpi-card">
+              <span class="kpi-label">Marcadas difíciles</span>
+              <strong id="errKpiDifficult" class="kpi-value">0</strong>
+              <span class="kpi-sub">Incluidas en repaso activo</span>
+            </div>
+          </div>
+
+          <div class="card toolbar-card">
+            <div class="toolbar-grid">
+              <div class="search-wrap">
+                <svg class="search-icon" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+                <input id="errorSearchInput" type="search" class="input input-search" placeholder="Buscar en errores guardados...">
+              </div>
+              <select id="errorAreaFilter" class="select" aria-label="Filtrar errores por área">
+                <option value="ALL">Todas las áreas</option>
+              </select>
+              <select id="errorStatusFilter" class="select" aria-label="Filtrar errores por estado">
+                <option value="pending">Pendientes de repaso</option>
+                <option value="mastered">Superadas</option>
+                <option value="ALL">Todas</option>
+              </select>
+            </div>
+            <div class="toolbar-actions">
+              <span id="errorCountLabel" class="muted small">0 registros</span>
+              <div class="btn-row wrap">
+                <button id="startErrorsReviewBtn" class="btn btn-primary btn-sm" type="button">Responder errores pendientes</button>
+                <button id="errorsExportAnkiBtn" class="btn btn-outline btn-sm" type="button">Exportar errores a CSV para Anki</button>
+                <button id="errorsCopyMdBtn" class="btn btn-outline btn-sm" type="button">Copiar resumen en Markdown</button>
+              </div>
+            </div>
+          </div>
+
+          <div id="errorsListContainer" class="errors-list"></div>
+        </section>
+
+        <!-- MÓDULO 5: EXPORTACIÓN DIRECTA A ANKI Y OBSIDIAN -->
+        <section id="module-exports" class="module" aria-label="Exportación directa a Anki y Obsidian">
+          <div class="grid-two">
+            <div class="card export-card">
+              <div class="export-badge">ANKI (.CSV UTF-8)</div>
+              <h2 class="card-title">Exportación a Anki</h2>
+              <p class="muted small">Descarga archivos CSV con codificación UTF-8 (BOM) y columnas limpias: <strong>Pregunta</strong>, <strong>Respuesta correcta + explicación breve</strong> y <strong>Etiqueta del área</strong>.</p>
+
+              <div class="field">
+                <label for="ankiAreaFilter" class="label">Filtrar por área</label>
+                <select id="ankiAreaFilter" class="select">
+                  <option value="ALL">Todas las áreas</option>
+                </select>
+              </div>
+
+              <div class="export-actions-stack">
+                <button id="hubExportErrorsAnkiBtn" class="btn btn-primary btn-block" type="button">Exportar errores a CSV para Anki</button>
+                <button id="hubExportTopicsAnkiBtn" class="btn btn-outline btn-block" type="button">Exportar temas y perlas a CSV para Anki</button>
+                <button id="hubExportAllQAnkiBtn" class="btn btn-outline btn-block" type="button">Exportar todo el banco de preguntas (CSV)</button>
+              </div>
+
+              <div class="mini-note">
+                <strong>Cómo importar en Anki:</strong> Archivo → Importar → elige el CSV → separador <em>Coma</em> → activa <em>Permitir HTML en campos</em> → asigna las 3 columnas (Anverso, Reverso, Etiquetas).
+              </div>
+            </div>
+
+            <div class="card export-card">
+              <div class="export-badge export-badge-purple">OBSIDIAN (.MD)</div>
+              <h2 class="card-title">Resumen en Markdown para Obsidian</h2>
+              <p class="muted small">Genera apuntes estructurados con encabezados, etiquetas, viñetas y casillas de verificación listos para pegar en tu bóveda de Obsidian.</p>
+
+              <div class="form-row-two">
+                <div class="field">
+                  <label for="mdScopeSelect" class="label">Contenido</label>
+                  <select id="mdScopeSelect" class="select">
+                    <option value="topics">Temas rentables y perlas clave</option>
+                    <option value="errors">Cuaderno de errores pendientes</option>
+                    <option value="both">Resumen completo (temas + errores)</option>
+                  </select>
+                </div>
+                <div class="field">
+                  <label for="mdAreaFilter" class="label">Área</label>
+                  <select id="mdAreaFilter" class="select">
+                    <option value="ALL">Todas las áreas</option>
+                  </select>
+                </div>
+              </div>
+
+              <div class="btn-row wrap">
+                <button id="hubCopyMdBtn" class="btn btn-primary" type="button">Copiar resumen en Markdown</button>
+                <button id="hubDownloadMdBtn" class="btn btn-outline" type="button">Descargar .md</button>
+              </div>
+
+              <div class="field">
+                <label for="mdPreviewTextarea" class="label">Vista previa en vivo</label>
+                <textarea id="mdPreviewTextarea" class="textarea code-textarea" rows="10" readonly></textarea>
+              </div>
+            </div>
+          </div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <!-- MODAL: AÑADIR / EDITAR TEMA -->
+  <div id="topicModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="topicModalTitle">
+    <div class="modal-backdrop" data-close-modal="topicModal"></div>
+    <div class="modal-dialog">
+      <div class="modal-header">
+        <h3 id="topicModalTitle">Añadir tema rentable</h3>
+        <button class="icon-btn" type="button" data-close-modal="topicModal" aria-label="Cerrar">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6 6 18M6 6l12 12"/></svg>
+        </button>
+      </div>
+      <form id="topicForm" class="modal-body">
+        <div class="field">
+          <label for="topicTitleInput" class="label">Nombre del tema *</label>
+          <input id="topicTitleInput" type="text" class="input" required placeholder="Ej. Enfermedad inflamatoria pélvica">
+        </div>
+        <div class="form-row-two">
+          <div class="field">
+            <label for="topicAreaInput" class="label">Área *</label>
+            <select id="topicAreaInput" class="select" required></select>
+          </div>
+          <div class="field">
+            <label for="topicPriorityInput" class="label">Rentabilidad</label>
+            <select id="topicPriorityInput" class="select">
+              <option value="Muy alta">Muy alta</option>
+              <option value="Alta">Alta</option>
+              <option value="Media">Media</option>
+            </select>
+          </div>
+        </div>
+        <div class="field">
+          <label for="topicPearlInput" class="label">Perla clave (MINSA/EsSalud)</label>
+          <textarea id="topicPearlInput" class="textarea" rows="3" placeholder="Escribe el dato de oro, criterio diagnóstico o esquema de primera línea..."></textarea>
+        </div>
+        <div class="modal-footer">
+          <button class="btn btn-ghost" type="button" data-close-modal="topicModal">Cancelar</button>
+          <button class="btn btn-primary" type="submit">Guardar tema</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: AÑADIR PREGUNTA MANUAL -->
+  <div id="questionModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="questionModalTitle">
+    <div class="modal-backdrop" data-close-modal="questionModal"></div>
+    <div class="modal-dialog modal-lg">
+      <div class="modal-header">
+        <h3 id="questionModalTitle">Añadir nueva pregunta</h3>
+        <button class="icon-btn" type="button" data-close-modal="questionModal" aria-label="Cerrar">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6 6 18M6 6l12 12"/></svg>
+        </button>
+      </div>
+      <form id="questionForm" class="modal-body">
+        <div class="form-row-three">
+          <div class="field">
+            <label for="newQArea" class="label">Área *</label>
+            <select id="newQArea" class="select" required></select>
+          </div>
+          <div class="field">
+            <label for="newQTopic" class="label">Tema / etiqueta *</label>
+            <input id="newQTopic" type="text" class="input" required placeholder="Ej. Preeclampsia">
+          </div>
+          <div class="field">
+            <label for="newQCorrect" class="label">Clave correcta *</label>
+            <select id="newQCorrect" class="select" required>
+              <option value="0">A</option>
+              <option value="1">B</option>
+              <option value="2">C</option>
+              <option value="3">D</option>
+              <option value="4">E</option>
+            </select>
+          </div>
+        </div>
+        <div class="field">
+          <label for="newQStem" class="label">Caso clínico / enunciado *</label>
+          <textarea id="newQStem" class="textarea" rows="3" required placeholder="Redacta el caso clínico estilo EsSalud..."></textarea>
+        </div>
+        <div class="options-inputs">
+          <div class="field"><label for="newQOptA" class="label">Alternativa A *</label><input id="newQOptA" type="text" class="input" required></div>
+          <div class="field"><label for="newQOptB" class="label">Alternativa B *</label><input id="newQOptB" type="text" class="input" required></div>
+          <div class="field"><label for="newQOptC" class="label">Alternativa C *</label><input id="newQOptC" type="text" class="input" required></div>
+          <div class="field"><label for="newQOptD" class="label">Alternativa D *</label><input id="newQOptD" type="text" class="input" required></div>
+          <div class="field"><label for="newQOptE" class="label">Alternativa E *</label><input id="newQOptE" type="text" class="input" required></div>
+        </div>
+        <div class="field">
+          <label for="newQExp" class="label">Explicación de la respuesta correcta *</label>
+          <textarea id="newQExp" class="textarea" rows="2" required placeholder="Por qué esta alternativa es correcta según guías MINSA/EsSalud..."></textarea>
+        </div>
+        <div class="field">
+          <label for="newQDistractors" class="label">Descarte de distractores (opcional, una línea por distractor)</label>
+          <textarea id="newQDistractors" class="textarea" rows="2" placeholder="B) Se descarta porque...&#10;C) Corresponde a..."></textarea>
+        </div>
+        <div class="field">
+          <label for="newQSource" class="label">Referencia (opcional)</label>
+          <input id="newQSource" type="text" class="input" placeholder="Ej. NTS MINSA / Guía EsSalud">
+        </div>
+        <div class="modal-footer">
+          <button class="btn btn-ghost" type="button" data-close-modal="questionModal">Cancelar</button>
+          <button class="btn btn-primary" type="submit">Añadir al banco</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: IMPORTAR LOTE JSON / CSV -->
+  <div id="importQuestionsModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="importModalTitle">
+    <div class="modal-backdrop" data-close-modal="importQuestionsModal"></div>
+    <div class="modal-dialog modal-lg">
+      <div class="modal-header">
+        <h3 id="importModalTitle">Importar lote de preguntas (JSON / CSV)</h3>
+        <button class="icon-btn" type="button" data-close-modal="importQuestionsModal" aria-label="Cerrar">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6 6 18M6 6l12 12"/></svg>
+        </button>
+      </div>
+      <div class="modal-body">
+        <p class="muted small">Sube un archivo <code>.json</code> o <code>.csv</code> o pega el contenido directamente. Columnas CSV esperadas: <code>area,topic,question,optionA,optionB,optionC,optionD,optionE,correct,explanation,distractors,source</code> (<code>correct</code> puede ser A-E o 0-4).</p>
+        <div class="btn-row wrap">
+          <label class="btn btn-outline btn-sm file-label">
+            Subir archivo JSON/CSV
+            <input id="importQuestionsFileInput" type="file" accept=".json,.csv,text/csv,application/json" hidden>
+          </label>
+          <button id="downloadSampleCsvBtn" class="btn btn-ghost btn-sm" type="button">Descargar plantilla CSV</button>
+          <button id="downloadSampleJsonBtn" class="btn btn-ghost btn-sm" type="button">Descargar plantilla JSON</button>
+        </div>
+        <div class="field">
+          <label for="importQuestionsTextarea" class="label">Contenido JSON o CSV</label>
+          <textarea id="importQuestionsTextarea" class="textarea code-textarea" rows="8" placeholder='[{"area":"Cirugía","topic":"Apendicitis","question":"...","options":["A","B","C","D","E"],"correct":0,"explanation":"...","distractors":["B) ..."],"source":"EsSalud"}]'></textarea>
+        </div>
+        <div id="importQuestionsFeedback" class="small muted"></div>
+        <div class="modal-footer">
+          <button class="btn btn-ghost" type="button" data-close-modal="importQuestionsModal">Cerrar</button>
+          <button id="processImportQuestionsBtn" class="btn btn-primary" type="button">Importar preguntas</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Contenedor Toast -->
+  <div id="toastContainer" class="toast-container" aria-live="polite" aria-atomic="true"></div>
+
+  <script src="js/data-topics.js"></script>
+  <script src="js/data-questions.js"></script>
+  <script src="js/storage.js"></script>
+  <script src="js/exports.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
