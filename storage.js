@@ -62,6 +62,7 @@
         lastStudyDate: ""
       },
       errors: {},
+      userKeys: {},
       sessions: []
     };
   }
@@ -136,6 +137,7 @@
         lastStudyDate: typeof parsed.streak?.lastStudyDate === "string" ? parsed.streak.lastStudyDate : ""
       },
       errors: parsed.errors && typeof parsed.errors === "object" ? parsed.errors : {},
+      userKeys: parsed.userKeys && typeof parsed.userKeys === "object" ? parsed.userKeys : {},
       sessions: Array.isArray(parsed.sessions) ? parsed.sessions.slice(0, 30) : []
     };
   }
@@ -189,11 +191,46 @@
   }
 
   function getAllQuestions(state) {
-    return [...(window.ESSALUD_DEFAULT_QUESTIONS || []), ...(state.customQuestions || [])];
+    const userKeys = (state && state.userKeys) || {};
+    const combined = [
+      ...(window.ESSALUD_DEFAULT_QUESTIONS || []),
+      ...(window.ESSALUD_QXMEDIC_QUESTIONS || []),
+      ...(state.customQuestions || [])
+    ];
+    return combined.map((q) => {
+      const uk = userKeys[q.id];
+      if (!uk) return q;
+      return {
+        ...q,
+        correct: typeof uk.correct === "number" ? uk.correct : q.correct,
+        explanation: uk.explanation ? uk.explanation : q.explanation,
+        userAssignedKey: true
+      };
+    });
+  }
+
+  function saveUserKey(state, questionId, correctIdx, explanation) {
+    if (!state.userKeys) state.userKeys = {};
+    state.userKeys[questionId] = {
+      correct: correctIdx,
+      explanation: String(explanation || "").trim(),
+      updatedAt: todayISO()
+    };
+    touchStreak(state);
   }
 
   function recordAnswer(state, question, isCorrect) {
     const today = todayISO();
+    if (!state.stats.answeredIds.includes(question.id)) {
+      state.stats.answeredIds.push(question.id);
+    }
+
+    // Si la pregunta aún no tiene clave verificada/asignada, no distorsionar el % de acierto
+    if (question.correct === null || question.correct === undefined || isCorrect === null) {
+      touchStreak(state);
+      return;
+    }
+
     state.stats.totalAnswered += 1;
     if (isCorrect) state.stats.totalCorrect += 1;
 
@@ -202,10 +239,6 @@
     }
     state.stats.byArea[question.area].answered += 1;
     if (isCorrect) state.stats.byArea[question.area].correct += 1;
-
-    if (!state.stats.answeredIds.includes(question.id)) {
-      state.stats.answeredIds.push(question.id);
-    }
 
     const existing = state.errors[question.id];
     if (!isCorrect) {
@@ -274,6 +307,7 @@
     touchStreak,
     getActiveStreak,
     getAllQuestions,
+    saveUserKey,
     recordAnswer,
     toggleDifficult
   };

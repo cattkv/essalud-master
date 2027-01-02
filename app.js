@@ -31,11 +31,20 @@
       title: "Cuaderno de Errores y Repetición Espaciada",
       subtitle: "2 aciertos consecutivos para marcar una pregunta como Superada"
     },
+    atlas: {
+      title: "Esquemas, Cuadros, Resúmenes y Nemotecnias",
+      subtitle: "Atlas de repaso rápido basado en guías MINSA / EsSalud"
+    },
     exports: {
       title: "Exportación Directa a Anki y Obsidian",
       subtitle: "Genera tarjetas CSV limpias y apuntes Markdown listos para pegar"
     }
   };
+
+  // Estado de exploración del banco y atlas
+  let browsePage = 1;
+  const BROWSE_PAGE_SIZE = 15;
+  let pendingAssignKeyIdx = null;
 
   function $(id) {
     return document.getElementById(id);
@@ -144,6 +153,7 @@
       if (!quiz) renderQuizSetup();
     }
     if (mod === "errors") renderErrors();
+    if (mod === "atlas") renderAtlas();
     if (mod === "exports") renderExportsHub();
   }
 
@@ -426,13 +436,46 @@
   }
 
   // ==================== MÓDULO 3: SIMULACRO Y BANQUEO ====================
+  function hasKey(q) {
+    return typeof q.correct === "number" && q.correct >= 0 && q.correct < q.options.length;
+  }
+
+  function populateSubtopicSelect() {
+    const sel = $("quizSubtopicSelect");
+    if (!sel) return;
+    const area = $("quizAreaSelect").value || "ALL";
+    const all = Storage.getAllQuestions(state);
+    const topicsSet = new Set();
+    all.forEach((q) => {
+      if (area === "ALL" || q.area === area) {
+        if (q.topic) topicsSet.add(q.topic);
+      }
+    });
+    const prev = sel.value;
+    sel.innerHTML = `<option value="ALL">Todas las subespecialidades</option>`;
+    [...topicsSet].sort((a, b) => a.localeCompare(b, "es")).forEach((tp) => {
+      const opt = document.createElement("option");
+      opt.value = tp;
+      opt.textContent = tp;
+      sel.appendChild(opt);
+    });
+    if (prev && [...sel.options].some((o) => o.value === prev)) {
+      sel.value = prev;
+    }
+  }
+
   function getFilteredQuestionsForQuiz() {
     const all = Storage.getAllQuestions(state);
     const area = $("quizAreaSelect").value || "ALL";
+    const subtopic = ($("quizSubtopicSelect") && $("quizSubtopicSelect").value) || "ALL";
     const filter = $("quizFilterSelect").value || "all";
 
     return all.filter((q) => {
       if (area !== "ALL" && q.area !== area) return false;
+      if (subtopic !== "ALL" && q.topic !== subtopic) return false;
+      if (filter === "verified") return hasKey(q);
+      if (filter === "qxmedic") return Boolean(q.qxmedic);
+      if (filter === "pending_key") return !hasKey(q);
       if (filter === "difficult") return Boolean(state.errors[q.id]?.difficult);
       if (filter === "pending_errors") return state.errors[q.id]?.status === "pending";
       if (filter === "unanswered") return !state.stats.answeredIds.includes(q.id);
@@ -446,6 +489,7 @@
     $("quizActiveView").classList.add("hidden");
     $("quizReportView").classList.add("hidden");
 
+    populateSubtopicSelect();
     const available = getFilteredQuestionsForQuiz();
     const countSel = $("quizCountSelect").value;
     const requested = countSel === "ALL" ? available.length : Math.min(Number(countSel), available.length);
@@ -458,15 +502,87 @@
 
     // Resumen del banco por área
     const all = Storage.getAllQuestions(state);
+    const verifiedCount = all.filter((q) => hasKey(q)).length;
     const grid = $("bankBreakdownGrid");
-    grid.innerHTML = AREAS.map((area) => {
-      const count = all.filter((q) => q.area === area).length;
-      return `
-        <div class="bank-tile">
-          <span>${escapeHtml(area)}</span>
-          <strong>${count}</strong>
-        </div>`;
-    }).join("");
+    grid.innerHTML = [
+      `<div class="bank-tile"><span>Total banco</span><strong>${all.length}</strong></div>`,
+      `<div class="bank-tile"><span>Con clave lista</span><strong>${verifiedCount}</strong></div>`,
+      ...AREAS.map((area) => {
+        const count = all.filter((q) => q.area === area).length;
+        return `
+          <div class="bank-tile">
+            <span>${escapeHtml(area)}</span>
+            <strong>${count}</strong>
+          </div>`;
+      })
+    ].join("");
+
+    if (!$("quizBrowseTab").classList.contains("hidden")) {
+      renderBrowseBank();
+    }
+  }
+
+  function renderBrowseBank() {
+    const search = ($("browseSearchInput").value || "").trim().toLowerCase();
+    const areaFilter = $("browseAreaFilter").value || "ALL";
+    const keyFilter = $("browseKeyFilter").value || "ALL";
+
+    const filtered = Storage.getAllQuestions(state).filter((q) => {
+      if (areaFilter !== "ALL" && q.area !== areaFilter) return false;
+      if (keyFilter === "with_key" && !hasKey(q)) return false;
+      if (keyFilter === "no_key" && hasKey(q)) return false;
+      if (keyFilter === "qxmedic" && !q.qxmedic) return false;
+      if (search) {
+        const hay = `${q.question} ${q.topic} ${q.area} ${q.source || ""} ${q.year || ""} ${q.options.join(" ")}`.toLowerCase();
+        if (!hay.includes(search)) return false;
+      }
+      return true;
+    });
+
+    const totalPages = Math.max(1, Math.ceil(filtered.length / BROWSE_PAGE_SIZE));
+    if (browsePage > totalPages) browsePage = totalPages;
+    if (browsePage < 1) browsePage = 1;
+    const start = (browsePage - 1) * BROWSE_PAGE_SIZE;
+    const slice = filtered.slice(start, start + BROWSE_PAGE_SIZE);
+
+    $("browseCountLabel").textContent = `${filtered.length} preguntas encontradas`;
+    $("browsePageLabel").textContent = `Pág. ${browsePage} / ${totalPages}`;
+    $("browsePrevPageBtn").disabled = browsePage <= 1;
+    $("browseNextPageBtn").disabled = browsePage >= totalPages;
+
+    const container = $("browseListContainer");
+    if (slice.length === 0) {
+      container.innerHTML = `<div class="empty-state"><h3>Sin resultados</h3><p class="small">Prueba con otra palabra clave o filtro.</p></div>`;
+      return;
+    }
+
+    container.innerHTML = slice
+      .map((q) => {
+        const okKey = hasKey(q);
+        const isDiff = Boolean(state.errors[q.id]?.difficult);
+        const optsHtml = q.options
+          .map((opt, idx) => `<li class="${okKey && idx === q.correct ? "is-key" : ""}">${LETTERS[idx]}. ${escapeHtml(opt)}</li>`)
+          .join("");
+        return `
+        <article class="browse-card">
+          <div class="error-head">
+            <div class="question-tags">
+              <span class="badge badge-teal">${escapeHtml(q.area)}</span>
+              <span class="badge badge-outline">${escapeHtml(q.topic)}</span>
+              ${q.year ? `<span class="badge badge-soft">EsSalud ${escapeHtml(q.year)}</span>` : ""}
+              <span class="badge ${okKey ? "badge-green" : "badge-amber"}">${okKey ? `Clave ${LETTERS[q.correct]}` : "Clave pendiente"}</span>
+              ${isDiff ? `<span class="badge badge-amber">Difícil</span>` : ""}
+            </div>
+            <div class="btn-row">
+              <button class="btn-link" type="button" data-browse-action="practice" data-id="${escapeHtml(q.id)}">Practicar / Asignar clave</button>
+              <button class="btn-link" style="color:var(--amber);" type="button" data-browse-action="difficult" data-id="${escapeHtml(q.id)}">${isDiff ? "Quitar difícil" : "Marcar difícil"}</button>
+            </div>
+          </div>
+          <p class="strong" style="font-size:0.93rem;">${escapeHtml(q.question)}</p>
+          <ul class="browse-options">${optsHtml}</ul>
+        </article>`;
+      })
+      .join("");
   }
 
   function shuffle(arr) {
@@ -548,12 +664,13 @@
     const q = quiz.questions[quiz.index];
     const total = quiz.questions.length;
     const chosen = quiz.answers[quiz.index];
+    const qHasKey = hasKey(q);
     const isStudyRevealed = quiz.mode === "study" && chosen !== null;
 
     $("quizProgressText").textContent = `Pregunta ${quiz.index + 1} de ${total}`;
     $("quizProgressBar").style.width = `${Math.round(((quiz.index + 1) / total) * 100)}%`;
     $("qAreaBadge").textContent = q.area;
-    $("qTopicBadge").textContent = q.topic;
+    $("qTopicBadge").textContent = q.year ? `${q.topic} · EsSalud ${q.year}` : q.topic;
     $("qStem").textContent = q.question;
 
     const isDiff = Boolean(state.errors[q.id]?.difficult);
@@ -565,14 +682,14 @@
     optsEl.innerHTML = q.options
       .map((opt, idx) => {
         const cls = ["option-btn"];
-        if (isStudyRevealed) {
+        if (isStudyRevealed && qHasKey) {
           if (idx === q.correct) cls.push("correct");
           else if (idx === chosen) cls.push("wrong");
         } else if (chosen === idx) {
           cls.push("selected");
         }
         return `
-        <button class="${cls.join(" ")}" type="button" data-opt="${idx}" ${isStudyRevealed ? "disabled" : ""}>
+        <button class="${cls.join(" ")}" type="button" data-opt="${idx}" ${isStudyRevealed && qHasKey ? "disabled" : ""}>
           <span class="option-letter">${LETTERS[idx]}</span>
           <span>${escapeHtml(opt)}</span>
         </button>`;
@@ -581,7 +698,9 @@
 
     // Explicación en Modo Estudio
     const expBox = $("qExplanationBox");
-    if (isStudyRevealed) {
+    const assignBox = $("qAssignKeyBox");
+    if (isStudyRevealed && qHasKey) {
+      assignBox.classList.add("hidden");
       const ok = chosen === q.correct;
       expBox.classList.remove("hidden", "is-correct", "is-wrong");
       expBox.classList.add(ok ? "is-correct" : "is-wrong");
@@ -589,7 +708,7 @@
         ? `¡Correcto! Clave ${LETTERS[q.correct]}`
         : `Incorrecto. La clave correcta es ${LETTERS[q.correct]}`;
       $("expSource").textContent = q.source || "";
-      $("expCorrectText").textContent = q.explanation;
+      $("expCorrectText").textContent = q.explanation || (q.userAssignedKey ? "Clave asignada y guardada por ti." : "");
 
       const distWrap = $("expDistractorsWrap");
       if (Array.isArray(q.distractors) && q.distractors.length > 0) {
@@ -598,8 +717,15 @@
       } else {
         distWrap.classList.add("hidden");
       }
+    } else if (quiz.mode === "study" && !qHasKey) {
+      expBox.classList.add("hidden");
+      assignBox.classList.remove("hidden");
+      pendingAssignKeyIdx = null;
+      $("assignKeyNote").value = q.explanation || "";
+      $("assignKeyButtons").querySelectorAll("button").forEach((b) => b.classList.remove("active"));
     } else {
       expBox.classList.add("hidden");
+      assignBox.classList.add("hidden");
     }
 
     $("qPrevBtn").disabled = quiz.index === 0;
@@ -623,18 +749,24 @@
     if (!quiz) return;
     const idx = quiz.index;
     const q = quiz.questions[idx];
-    if (quiz.mode === "study" && quiz.answers[idx] !== null) return;
+    const qHasKey = hasKey(q);
+    if (quiz.mode === "study" && qHasKey && quiz.answers[idx] !== null) return;
 
     quiz.answers[idx] = optIdx;
     if (quiz.mode === "study" && !quiz.recorded[idx]) {
-      const ok = optIdx === q.correct;
-      Storage.recordAnswer(state, q, ok);
-      quiz.recorded[idx] = true;
-      persist();
-      if (!ok) {
-        showToast("Guardada en tu Cuaderno de Errores para repaso espaciado.", "info");
-      } else if (state.errors[q.id]?.status === "mastered") {
-        showToast("¡Excelente! Pregunta marcada como Superada (2/2 aciertos).", "success");
+      if (qHasKey) {
+        const ok = optIdx === q.correct;
+        Storage.recordAnswer(state, q, ok);
+        quiz.recorded[idx] = true;
+        persist();
+        if (!ok) {
+          showToast("Guardada en tu Cuaderno de Errores para repaso espaciado.", "info");
+        } else if (state.errors[q.id]?.status === "mastered") {
+          showToast("¡Excelente! Pregunta marcada como Superada (2/2 aciertos).", "success");
+        }
+      } else {
+        Storage.recordAnswer(state, q, null);
+        persist();
       }
     }
     renderActiveQuestion();
@@ -645,11 +777,23 @@
     stopTimer();
     const durationSec = Math.max(1, Math.round((Date.now() - quiz.startedAt) / 1000));
     const total = quiz.questions.length;
+    let gradedTotal = 0;
     let correct = 0;
+    let pendingKeysCount = 0;
     const areaMap = {};
 
     quiz.questions.forEach((q, idx) => {
       const chosen = quiz.answers[idx];
+      const qHasKey = hasKey(q);
+      if (!qHasKey) {
+        pendingKeysCount += 1;
+        if (!quiz.recorded[idx] && chosen !== null) {
+          Storage.recordAnswer(state, q, null);
+          quiz.recorded[idx] = true;
+        }
+        return;
+      }
+      gradedTotal += 1;
       const ok = chosen === q.correct;
       if (ok) correct += 1;
       if (!quiz.recorded[idx] && chosen !== null) {
@@ -662,63 +806,71 @@
     });
 
     const avgSec = durationSec / total;
-    state.sessions.unshift({
-      date: Storage.todayISO(),
-      mode: quiz.mode,
-      total,
-      correct,
-      durationSec,
-      avgSec,
-      areaBreakdown: areaMap
-    });
-    state.sessions = state.sessions.slice(0, 30);
+    if (gradedTotal > 0) {
+      state.sessions.unshift({
+        date: Storage.todayISO(),
+        mode: quiz.mode,
+        total: gradedTotal,
+        correct,
+        durationSec,
+        avgSec,
+        areaBreakdown: areaMap
+      });
+      state.sessions = state.sessions.slice(0, 30);
+    }
     persist();
 
-    const pct = Math.round((correct / total) * 100);
+    const pct = gradedTotal > 0 ? Math.round((correct / gradedTotal) * 100) : 0;
     $("quizActiveView").classList.add("hidden");
     $("quizReportView").classList.remove("hidden");
-    $("reportScoreTitle").textContent = `${correct} / ${total}`;
+    $("reportScoreTitle").textContent = gradedTotal > 0 ? `${correct} / ${gradedTotal}` : `${total} revisadas`;
     $("reportSummaryText").textContent =
-      pct >= 75
-        ? "¡Gran rendimiento! Sigue reforzando los puntos débiles."
-        : pct >= 50
-          ? "Buen avance. Repasa tus errores en el Cuaderno de Errores para fijar las perlas."
-          : "Sesión diagnóstica completada. Enfócate en los temas fallados y vuelve a intentarlo.";
-    $("reportPct").textContent = `${pct}%`;
+      pendingKeysCount > 0
+        ? `Incluye ${pendingKeysCount} pregunta(s) del banco histórico sin clave asignada (no cuentan en contra del puntaje).`
+        : pct >= 75
+          ? "¡Gran rendimiento! Sigue reforzando los puntos débiles."
+          : pct >= 50
+            ? "Buen avance. Repasa tus errores en el Cuaderno de Errores para fijar las perlas."
+            : "Sesión diagnóstica completada. Enfócate en los temas fallados y vuelve a intentarlo.";
+    $("reportPct").textContent = gradedTotal > 0 ? `${pct}%` : "—";
     $("reportTotalTime").textContent = formatDuration(durationSec);
     $("reportAvgTime").textContent = `${Math.round(avgSec)}s`;
 
     // Desglose por área
-    $("reportAreaBreakdown").innerHTML = Object.entries(areaMap)
-      .map(([area, st]) => {
-        const aPct = Math.round((st.correct / st.total) * 100);
-        const color = aPct >= 75 ? "var(--green)" : aPct >= 50 ? "var(--amber)" : "var(--red)";
-        return `
-        <div class="chart-row">
-          <div class="chart-label">${escapeHtml(area)}</div>
-          <div class="chart-bar-bg"><div class="chart-bar-fill" style="width:${aPct}%;background:${color};"></div></div>
-          <div class="chart-val">${st.correct}/${st.total}</div>
-        </div>`;
-      })
-      .join("");
+    const breakdownEntries = Object.entries(areaMap);
+    $("reportAreaBreakdown").innerHTML = breakdownEntries.length > 0
+      ? breakdownEntries
+          .map(([area, st]) => {
+            const aPct = Math.round((st.correct / st.total) * 100);
+            const color = aPct >= 75 ? "var(--green)" : aPct >= 50 ? "var(--amber)" : "var(--red)";
+            return `
+            <div class="chart-row">
+              <div class="chart-label">${escapeHtml(area)}</div>
+              <div class="chart-bar-bg"><div class="chart-bar-fill" style="width:${aPct}%;background:${color};"></div></div>
+              <div class="chart-val">${st.correct}/${st.total}</div>
+            </div>`;
+          })
+          .join("")
+      : `<p class="muted small">Todas las preguntas de esta sesión aún tenían clave pendiente.</p>`;
 
     // Revisión detallada
     $("reportQuestionsList").innerHTML = quiz.questions
       .map((q, idx) => {
         const chosen = quiz.answers[idx];
-        const ok = chosen === q.correct;
+        const qHasKey = hasKey(q);
+        const ok = qHasKey && chosen === q.correct;
         const chosenLabel = chosen === null ? "Sin responder" : `${LETTERS[chosen]}) ${q.options[chosen]}`;
         return `
-        <div class="report-item ${ok ? "is-ok" : "is-err"}">
+        <div class="report-item ${!qHasKey ? "" : ok ? "is-ok" : "is-err"}">
           <div class="question-tags">
-            <span class="badge ${ok ? "badge-green" : "badge-red"}">${ok ? "Correcta" : "Incorrecta"}</span>
+            <span class="badge ${!qHasKey ? "badge-amber" : ok ? "badge-green" : "badge-red"}">${!qHasKey ? "Clave pendiente" : ok ? "Correcta" : "Incorrecta"}</span>
             <span class="badge badge-soft">${escapeHtml(q.area)}</span>
             <span class="badge badge-outline">${escapeHtml(q.topic)}</span>
           </div>
           <p class="strong" style="font-size:0.93rem;">${idx + 1}. ${escapeHtml(q.question)}</p>
           <p class="small"><strong>Tu respuesta:</strong> ${escapeHtml(chosenLabel)}</p>
-          <p class="small"><strong>Clave correcta:</strong> ${LETTERS[q.correct]}) ${escapeHtml(q.options[q.correct])}</p>
-          <p class="small muted">${escapeHtml(q.explanation)}</p>
+          <p class="small"><strong>Clave correcta:</strong> ${qHasKey ? `${LETTERS[q.correct]}) ${escapeHtml(q.options[q.correct])}` : "Sin asignar (ábrela en Modo Estudio o Explorar Banco)"}</p>
+          ${q.explanation ? `<p class="small muted">${escapeHtml(q.explanation)}</p>` : ""}
         </div>`;
       })
       .join("");
@@ -796,8 +948,10 @@
           </div>
           <p class="strong" style="font-size:0.95rem;">${escapeHtml(q.question)}</p>
           <div class="error-answer">
-            <strong>Clave ${LETTERS[q.correct]}:</strong> ${escapeHtml(q.options[q.correct])}
-            <p class="muted small" style="margin-top:4px;">${escapeHtml(q.explanation)}</p>
+            ${hasKey(q)
+              ? `<strong>Clave ${LETTERS[q.correct]}:</strong> ${escapeHtml(q.options[q.correct])}`
+              : `<strong>Clave pendiente de asignar</strong>`}
+            ${q.explanation ? `<p class="muted small" style="margin-top:4px;">${escapeHtml(q.explanation)}</p>` : ""}
           </div>
           <div class="topic-foot">
             <span>${rec.timesFailed > 0 ? `Fallada ${rec.timesFailed} ${rec.timesFailed === 1 ? "vez" : "veces"}` : "Guardada por marca de dificultad"}</span>
@@ -809,6 +963,154 @@
         </article>`;
       })
       .join("");
+  }
+
+  // ==================== MÓDULO: ATLAS (MINIESQUEMAS, CUADROS, RESÚMENES, NEMOTECNIAS) ====================
+  function renderAtlas() {
+    const atlas = window.ESSALUD_ATLAS || { schemes: [], tables: [], summaries: [], mnemonics: [] };
+    const search = ($("atlasSearchInput").value || "").trim().toLowerCase();
+    const areaFilter = $("atlasAreaFilter").value || "ALL";
+    const typeFilter = $("atlasTypeFilter").value || "ALL";
+
+    const match = (area, text) => {
+      if (areaFilter !== "ALL" && area !== areaFilter) return false;
+      if (search && !text.toLowerCase().includes(search)) return false;
+      return true;
+    };
+
+    const schemes = (typeFilter === "ALL" || typeFilter === "schemes")
+      ? (atlas.schemes || []).filter((s) => match(s.area, `${s.title} ${s.area} ${s.pearl || ""} ${(s.steps || []).map((x) => `${x.label} ${x.title} ${x.detail}`).join(" ")}`))
+      : [];
+    const tables = (typeFilter === "ALL" || typeFilter === "tables")
+      ? (atlas.tables || []).filter((t) => match(t.area, `${t.title} ${t.area} ${(t.headers || []).join(" ")} ${(t.rows || []).flat().join(" ")}`))
+      : [];
+    const summaries = (typeFilter === "ALL" || typeFilter === "summaries")
+      ? (atlas.summaries || []).filter((s) => match(s.area, `${s.title} ${s.area} ${(s.bullets || []).join(" ")}`))
+      : [];
+    const mnemonics = (typeFilter === "ALL" || typeFilter === "mnemonics")
+      ? (atlas.mnemonics || []).filter((m) => match(m.area, `${m.acronym} ${m.area} ${m.hook || ""} ${(m.expansion || []).flat().join(" ")}`))
+      : [];
+
+    const totalShown = schemes.length + tables.length + summaries.length + mnemonics.length;
+    $("atlasCountLabel").textContent = `${totalShown} ${totalShown === 1 ? "recurso" : "recursos"}`;
+
+    const parts = [];
+
+    if (schemes.length > 0) {
+      parts.push(`
+      <div class="atlas-section">
+        <h2 class="atlas-section-title">Miniesquemas y Algoritmos Clínicos <span class="count-pill">${schemes.length}</span></h2>
+        <div class="schemes-grid">
+          ${schemes.map((s) => `
+            <article class="scheme-card">
+              <div class="card-header-compact">
+                <div class="question-tags">
+                  <span class="badge badge-teal">${escapeHtml(s.area)}</span>
+                  <span class="badge badge-red">${escapeHtml(s.tag || "Alta")}</span>
+                </div>
+                <button class="btn-link" type="button" data-atlas-copy="schemes" data-id="${escapeHtml(s.id)}">Copiar Markdown</button>
+              </div>
+              <h3 class="card-title">${escapeHtml(s.title)}</h3>
+              <div class="flow-steps">
+                ${(s.steps || []).map((st, idx) => `
+                  ${idx > 0 ? `<div class="flow-arrow" aria-hidden="true">↓</div>` : ""}
+                  <div class="flow-step tone-${escapeHtml(st.tone || "neutral")}">
+                    <span class="flow-step-label">${escapeHtml(st.label)}</span>
+                    <div class="flow-step-body">
+                      <strong>${escapeHtml(st.title)}</strong>
+                      <span>${escapeHtml(st.detail)}</span>
+                    </div>
+                  </div>
+                `).join("")}
+              </div>
+              ${s.pearl ? `<div class="pearl-strip"><strong>Perla:</strong> ${escapeHtml(s.pearl)}</div>` : ""}
+            </article>
+          `).join("")}
+        </div>
+      </div>`);
+    }
+
+    if (tables.length > 0) {
+      parts.push(`
+      <div class="atlas-section">
+        <h2 class="atlas-section-title">Cuadros Comparativos <span class="count-pill">${tables.length}</span></h2>
+        <div class="tables-stack">
+          ${tables.map((t) => `
+            <article class="table-card">
+              <div class="card-header-compact">
+                <div class="question-tags">
+                  <span class="badge badge-teal">${escapeHtml(t.area)}</span>
+                </div>
+                <button class="btn-link" type="button" data-atlas-copy="tables" data-id="${escapeHtml(t.id)}">Copiar Markdown</button>
+              </div>
+              <h3 class="card-title">${escapeHtml(t.title)}</h3>
+              <div class="comp-table-wrap">
+                <table class="comp-table">
+                  <thead>
+                    <tr>${(t.headers || []).map((h) => `<th>${escapeHtml(h)}</th>`).join("")}</tr>
+                  </thead>
+                  <tbody>
+                    ${(t.rows || []).map((row) => `<tr>${row.map((cell) => `<td>${escapeHtml(cell)}</td>`).join("")}</tr>`).join("")}
+                  </tbody>
+                </table>
+              </div>
+            </article>
+          `).join("")}
+        </div>
+      </div>`);
+    }
+
+    if (summaries.length > 0) {
+      parts.push(`
+      <div class="atlas-section">
+        <h2 class="atlas-section-title">Miniresúmenes Express <span class="count-pill">${summaries.length}</span></h2>
+        <div class="summaries-grid">
+          ${summaries.map((s) => `
+            <article class="summary-card">
+              <div class="card-header-compact">
+                <span class="badge badge-teal">${escapeHtml(s.area)}</span>
+                <button class="btn-link" type="button" data-atlas-copy="summaries" data-id="${escapeHtml(s.id)}">Copiar Markdown</button>
+              </div>
+              <h3 class="card-title">${escapeHtml(s.title)}</h3>
+              <ul class="summary-list">
+                ${(s.bullets || []).map((b) => `<li>${escapeHtml(b)}</li>`).join("")}
+              </ul>
+            </article>
+          `).join("")}
+        </div>
+      </div>`);
+    }
+
+    if (mnemonics.length > 0) {
+      parts.push(`
+      <div class="atlas-section">
+        <h2 class="atlas-section-title">Nemotecnias de Oro <span class="count-pill">${mnemonics.length}</span></h2>
+        <div class="mnemonics-grid">
+          ${mnemonics.map((m) => `
+            <article class="mnemonic-card">
+              <div class="card-header-compact">
+                <span class="badge badge-purple">${escapeHtml(m.area)}</span>
+                <button class="btn-link" type="button" data-atlas-copy="mnemonics" data-id="${escapeHtml(m.id)}">Copiar MD</button>
+              </div>
+              <div class="mnemonic-acronym">${escapeHtml(m.acronym)}</div>
+              <div class="mnemonic-items">
+                ${(m.expansion || []).map(([k, v]) => `
+                  <div class="mn-row">
+                    <span class="mn-key">${escapeHtml(k)}</span>
+                    <span>${escapeHtml(v)}</span>
+                  </div>
+                `).join("")}
+              </div>
+              ${m.hook ? `<div class="pearl-strip">${escapeHtml(m.hook)}</div>` : ""}
+            </article>
+          `).join("")}
+        </div>
+      </div>`);
+    }
+
+    $("atlasContentContainer").innerHTML = parts.length > 0
+      ? parts.join("")
+      : `<div class="empty-state"><h3>Sin recursos coincidentes</h3><p class="small">Prueba buscando otro término o cambiando el área.</p></div>`;
   }
 
   // ==================== MÓDULO 5: EXPORTACIONES ====================
@@ -1062,11 +1364,80 @@
       showToast("Nuevo tema añadido a tu checklist.", "success");
     });
 
-    // Quiz setup & active
-    $("quizAreaSelect").addEventListener("change", renderQuizSetup);
+    // Quiz setup & subnav
+    $("quizSubnav").addEventListener("click", (e) => {
+      const btn = e.target.closest(".seg-btn");
+      if (!btn) return;
+      const tab = btn.dataset.quiztab;
+      $("quizSubnav").querySelectorAll(".seg-btn").forEach((b) => b.classList.toggle("active", b === btn));
+      $("quizSessionTab").classList.toggle("hidden", tab !== "session");
+      $("quizBrowseTab").classList.toggle("hidden", tab !== "browse");
+      if (tab === "browse") {
+        browsePage = 1;
+        renderBrowseBank();
+      }
+    });
+
+    $("quizAreaSelect").addEventListener("change", () => {
+      populateSubtopicSelect();
+      renderQuizSetup();
+    });
+    $("quizSubtopicSelect").addEventListener("change", renderQuizSetup);
     $("quizFilterSelect").addEventListener("change", renderQuizSetup);
     $("quizCountSelect").addEventListener("change", renderQuizSetup);
     $("startQuizBtn").addEventListener("click", () => startQuizSession(null, null));
+
+    // Explorar banco
+    $("browseSearchInput").addEventListener("input", () => { browsePage = 1; renderBrowseBank(); });
+    $("browseAreaFilter").addEventListener("change", () => { browsePage = 1; renderBrowseBank(); });
+    $("browseKeyFilter").addEventListener("change", () => { browsePage = 1; renderBrowseBank(); });
+    $("browsePrevPageBtn").addEventListener("click", () => { browsePage -= 1; renderBrowseBank(); });
+    $("browseNextPageBtn").addEventListener("click", () => { browsePage += 1; renderBrowseBank(); });
+    $("browseListContainer").addEventListener("click", (e) => {
+      const btn = e.target.closest("[data-browse-action]");
+      if (!btn) return;
+      const id = btn.dataset.id;
+      if (btn.dataset.browseAction === "practice") {
+        const q = Storage.getAllQuestions(state).find((item) => item.id === id);
+        if (!q) return;
+        startQuizSession([q], "study");
+      } else if (btn.dataset.browseAction === "difficult") {
+        const on = Storage.toggleDifficult(state, id);
+        persist();
+        renderBrowseBank();
+        showToast(on ? "Añadida al Cuaderno de Errores como difícil." : "Marca difícil quitada.", "info");
+      }
+    });
+
+    // Asignar clave oficial a preguntas históricas sin clave impresa
+    $("assignKeyButtons").addEventListener("click", (e) => {
+      const btn = e.target.closest("[data-assign-key]");
+      if (!btn) return;
+      pendingAssignKeyIdx = Number(btn.dataset.assignKey);
+      $("assignKeyButtons").querySelectorAll("button").forEach((b) => b.classList.toggle("active", b === btn));
+    });
+    $("saveAssignedKeyBtn").addEventListener("click", () => {
+      if (!quiz) return;
+      if (pendingAssignKeyIdx === null) {
+        showToast("Selecciona primero la alternativa correcta (A–E).", "error");
+        return;
+      }
+      const q = quiz.questions[quiz.index];
+      const note = $("assignKeyNote").value.trim();
+      Storage.saveUserKey(state, q.id, pendingAssignKeyIdx, note);
+      // Actualizar copia en memoria de la sesión actual
+      q.correct = pendingAssignKeyIdx;
+      if (note) q.explanation = note;
+      q.userAssignedKey = true;
+
+      if (quiz.answers[quiz.index] !== null && !quiz.recorded[quiz.index]) {
+        Storage.recordAnswer(state, q, quiz.answers[quiz.index] === q.correct);
+        quiz.recorded[quiz.index] = true;
+      }
+      persist();
+      renderActiveQuestion();
+      showToast(`Clave ${LETTERS[pendingAssignKeyIdx]} guardada en tu navegador.`, "success");
+    });
 
     $("exportBankJsonBtn").addEventListener("click", () => {
       const all = Storage.getAllQuestions(state);
@@ -1273,6 +1644,33 @@
       }
     });
 
+    // Atlas: filtros y copiado Markdown
+    $("atlasSearchInput").addEventListener("input", renderAtlas);
+    $("atlasAreaFilter").addEventListener("change", renderAtlas);
+    $("atlasTypeFilter").addEventListener("change", () => {
+      const val = $("atlasTypeFilter").value;
+      $("atlasTabs").querySelectorAll(".seg-btn").forEach((b) => b.classList.toggle("active", b.dataset.atlasTab === val));
+      renderAtlas();
+    });
+    $("atlasTabs").addEventListener("click", (e) => {
+      const btn = e.target.closest(".seg-btn");
+      if (!btn) return;
+      const val = btn.dataset.atlasTab;
+      $("atlasTypeFilter").value = val;
+      $("atlasTabs").querySelectorAll(".seg-btn").forEach((b) => b.classList.toggle("active", b === btn));
+      renderAtlas();
+    });
+    $("atlasContentContainer").addEventListener("click", async (e) => {
+      const btn = e.target.closest("[data-atlas-copy]");
+      if (!btn) return;
+      const type = btn.dataset.atlasCopy;
+      const id = btn.dataset.id;
+      const item = ((window.ESSALUD_ATLAS || {})[type] || []).find((x) => x.id === id);
+      if (!item) return;
+      const ok = await Exports.copyText(Exports.buildAtlasItemMarkdown(type, item));
+      showToast(ok ? "Copiado en Markdown listo para Obsidian." : "No se pudo copiar.", ok ? "success" : "error");
+    });
+
     // Hub de Exportaciones
     $("hubExportErrorsAnkiBtn").addEventListener("click", () => {
       triggerExportErrorsAnki($("ankiAreaFilter").value || "ALL");
@@ -1301,7 +1699,9 @@
   function init() {
     populateAreaSelect($("topicAreaFilter"), "Todas las áreas");
     populateAreaSelect($("quizAreaSelect"), "Todas las áreas (Mixto)");
+    populateAreaSelect($("browseAreaFilter"), "Todas las áreas");
     populateAreaSelect($("errorAreaFilter"), "Todas las áreas");
+    populateAreaSelect($("atlasAreaFilter"), "Todas las áreas");
     populateAreaSelect($("ankiAreaFilter"), "Todas las áreas");
     populateAreaSelect($("mdAreaFilter"), "Todas las áreas");
     populateAreaSelect($("topicAreaInput"), null);
@@ -1313,6 +1713,7 @@
     renderChecklist();
     renderQuizSetup();
     renderErrors();
+    renderAtlas();
     renderExportsHub();
   }
 

@@ -74,8 +74,11 @@
         .map((opt, idx) => `${LETTERS[idx]}) ${opt}`)
         .join("<br>");
       const front = `${stripHtmlBreak(q.question)}<br><br>${optionsText}`;
-      const correctLetter = LETTERS[q.correct] || "A";
-      const back = `<b>Clave: ${correctLetter}) ${stripHtmlBreak(q.options[q.correct] || "")}</b><br><br>${stripHtmlBreak(q.explanation || "")}${q.source ? `<br><i>(${q.source})</i>` : ""}`;
+      const hasKey = typeof q.correct === "number" && q.correct >= 0 && q.correct < q.options.length;
+      const correctLetter = hasKey ? (LETTERS[q.correct] || "A") : "?";
+      const back = hasKey
+        ? `<b>Clave: ${correctLetter}) ${stripHtmlBreak(q.options[q.correct] || "")}</b><br><br>${stripHtmlBreak(q.explanation || "")}${q.source ? `<br><i>(${q.source})</i>` : ""}`
+        : `<i>Clave pendiente de asignar en EsSalud Master.</i>${q.explanation ? `<br><br>${stripHtmlBreak(q.explanation)}` : ""}${q.source ? `<br><i>(${q.source})</i>` : ""}`;
       const tag = `EsSalud ${sanitizeTag(q.area)} ${sanitizeTag(q.topic)}`;
 
       rows.push([front, back, tag]);
@@ -123,8 +126,11 @@
         .map((opt, idx) => `${LETTERS[idx]}) ${opt}`)
         .join("<br>");
       const front = `${stripHtmlBreak(q.question)}<br><br>${optionsText}`;
-      const correctLetter = LETTERS[q.correct] || "A";
-      const back = `<b>Clave: ${correctLetter}) ${stripHtmlBreak(q.options[q.correct] || "")}</b><br><br>${stripHtmlBreak(q.explanation || "")}${q.source ? `<br><i>(${q.source})</i>` : ""}`;
+      const hasKey = typeof q.correct === "number" && q.correct >= 0 && q.correct < q.options.length;
+      const correctLetter = hasKey ? (LETTERS[q.correct] || "A") : "?";
+      const back = hasKey
+        ? `<b>Clave: ${correctLetter}) ${stripHtmlBreak(q.options[q.correct] || "")}</b><br><br>${stripHtmlBreak(q.explanation || "")}${q.source ? `<br><i>(${q.source})</i>` : ""}`
+        : `<i>Clave pendiente de asignar.</i>${q.explanation ? `<br><br>${stripHtmlBreak(q.explanation)}` : ""}`;
       const tag = `EsSalud ${sanitizeTag(q.area)} ${sanitizeTag(q.topic)}`;
       rows.push([front, back, tag]);
     });
@@ -193,12 +199,13 @@
         lines.push(`- _No hay errores pendientes en este filtro._`, ``);
       } else {
         pending.forEach(({ rec, q }) => {
-          const letter = LETTERS[q.correct] || "A";
+          const hasKey = typeof q.correct === "number" && q.correct >= 0 && q.correct < q.options.length;
+          const letter = hasKey ? (LETTERS[q.correct] || "A") : "?";
           lines.push(`### [${q.area}] ${q.topic}`);
           lines.push(`- **Fecha de fallo:** ${rec.failedAt || "—"} · **Racha de aciertos:** ${rec.consecutiveCorrect || 0}/2${rec.difficult ? " · **Difícil**" : ""}`);
           lines.push(`- **Caso:** ${q.question}`);
-          lines.push(`- **Respuesta correcta:** ${letter}) ${q.options[q.correct]}`);
-          lines.push(`- **Explicación:** ${q.explanation}`);
+          lines.push(`- **Respuesta correcta:** ${hasKey ? `${letter}) ${q.options[q.correct]}` : "Pendiente de asignar"}`);
+          if (q.explanation) lines.push(`- **Explicación:** ${q.explanation}`);
           if (q.source) lines.push(`- **Fuente:** ${q.source}`);
           lines.push(``);
         });
@@ -384,6 +391,34 @@
     return { valid, errors };
   }
 
+  function buildAtlasItemMarkdown(type, item) {
+    const tag = `#essalud #${sanitizeTag(item.area).toLowerCase()}`;
+    if (type === "schemes") {
+      const lines = [`## [Esquema · ${item.area}] ${item.title}`, ``];
+      (item.steps || []).forEach((st, i) => {
+        lines.push(`${i + 1}. **${st.label} — ${st.title}:** ${st.detail}`);
+      });
+      if (item.pearl) lines.push(``, `> **Perla:** ${item.pearl}`);
+      lines.push(``, `Tags: ${tag} #esquema`);
+      return lines.join("\n");
+    }
+    if (type === "tables") {
+      const hdr = `| ${(item.headers || []).join(" | ")} |`;
+      const sep = `| ${(item.headers || []).map(() => "---").join(" | ")} |`;
+      const rows = (item.rows || []).map((r) => `| ${r.join(" | ")} |`);
+      return [`## [Cuadro · ${item.area}] ${item.title}`, ``, hdr, sep, ...rows, ``, `Tags: ${tag} #cuadro`].join("\n");
+    }
+    if (type === "summaries") {
+      const bullets = (item.bullets || []).map((b) => `- ${b}`);
+      return [`## [Resumen · ${item.area}] ${item.title}`, ``, ...bullets, ``, `Tags: ${tag} #resumen`].join("\n");
+    }
+    if (type === "mnemonics") {
+      const items = (item.expansion || []).map(([k, v]) => `- **${k}:** ${v}`);
+      return [`## [Nemotecnia · ${item.area}] ${item.acronym}`, ``, ...items, ``, `> ${item.hook || ""}`, ``, `Tags: ${tag} #nemotecnia`].join("\n");
+    }
+    return "";
+  }
+
   window.EsSaludExports = {
     LETTERS,
     downloadFile,
@@ -393,6 +428,7 @@
     buildQuestionsAnkiCsv,
     buildMarkdown,
     buildTopicMarkdown,
+    buildAtlasItemMarkdown,
     parseCsv,
     parseImportedQuestions
   };

@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>EsSalud Master — Preparación Internado Médico</title>
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%230d7a7f'/%3E%3Cpath d='M26 14h12v12h12v12H38v12H26V38H14V26h12z' fill='%23ffffff'/%3E%3C/svg%3E">
-  <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="css/styles.css">
 </head>
 <body>
   <div class="app-shell">
@@ -52,6 +52,11 @@
           <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 9v4M12 17h.01"/><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/></svg>
           <span>Cuaderno de Errores</span>
           <span id="navErrorsBadge" class="nav-badge nav-badge-warn">0</span>
+        </button>
+
+        <button class="nav-item" type="button" data-module="atlas">
+          <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg>
+          <span>Esquemas y Resúmenes</span>
         </button>
 
         <button class="nav-item" type="button" data-module="exports">
@@ -270,6 +275,12 @@
         <section id="module-quiz" class="module" aria-label="Modo simulacro y banqueo inverso">
           <!-- Vista de configuración -->
           <div id="quizSetupView" class="quiz-setup">
+            <div class="segmented quiz-subnav" id="quizSubnav">
+              <button class="seg-btn active" type="button" data-quiztab="session">Configurar sesión</button>
+              <button class="seg-btn" type="button" data-quiztab="browse">Explorar y buscar banco</button>
+            </div>
+
+            <div id="quizSessionTab" class="quiz-tab-panel">
             <div class="card setup-card">
               <div class="card-header">
                 <div>
@@ -290,7 +301,7 @@
                       <input type="radio" name="quizMode" value="study" checked>
                       <span class="mode-card-body">
                         <strong>Modo Estudio</strong>
-                        <small>Explicación detallada inmediata y descarte de distractores al responder.</small>
+                        <small>Explicación inmediata en preguntas verificadas. En preguntas sin clave te permite asignar y guardar la clave oficial.</small>
                       </span>
                     </label>
                     <label class="mode-card">
@@ -303,7 +314,7 @@
                   </div>
                 </div>
 
-                <div class="form-row-three">
+                <div class="form-row-two">
                   <div class="field">
                     <label for="quizAreaSelect" class="label">Área</label>
                     <select id="quizAreaSelect" class="select">
@@ -311,9 +322,21 @@
                     </select>
                   </div>
                   <div class="field">
+                    <label for="quizSubtopicSelect" class="label">Subespecialidad / Tema</label>
+                    <select id="quizSubtopicSelect" class="select">
+                      <option value="ALL">Todas las subespecialidades</option>
+                    </select>
+                  </div>
+                </div>
+
+                <div class="form-row-two">
+                  <div class="field">
                     <label for="quizFilterSelect" class="label">Origen de preguntas</label>
                     <select id="quizFilterSelect" class="select">
-                      <option value="all">Todo el banco</option>
+                      <option value="all">Todo el banco (Verificadas + Qx Medic)</option>
+                      <option value="verified">Solo con clave verificada / asignada</option>
+                      <option value="qxmedic">Solo Banco Qx Medic (2001–2023)</option>
+                      <option value="pending_key">Sin clave asignada (para completar)</option>
                       <option value="difficult">Solo marcadas como difíciles</option>
                       <option value="pending_errors">Solo errores pendientes</option>
                       <option value="unanswered">Solo no respondidas aún</option>
@@ -326,7 +349,8 @@
                       <option value="10" selected>10 preguntas (18 min)</option>
                       <option value="20">20 preguntas (36 min)</option>
                       <option value="35">35 preguntas (63 min)</option>
-                      <option value="ALL">Todas las disponibles</option>
+                      <option value="50">50 preguntas (90 min)</option>
+                      <option value="100">100 preguntas — Examen completo (180 min)</option>
                     </select>
                   </div>
                 </div>
@@ -338,7 +362,7 @@
               </div>
 
               <div class="setup-footer">
-                <div id="quizAvailableInfo" class="muted small">35 preguntas disponibles con estos filtros.</div>
+                <div id="quizAvailableInfo" class="muted small">Cargando preguntas...</div>
                 <button id="startQuizBtn" class="btn btn-primary btn-lg" type="button">Comenzar sesión</button>
               </div>
             </div>
@@ -347,11 +371,41 @@
               <div class="card-header">
                 <div>
                   <h3 class="card-title">Resumen del Banco de Preguntas</h3>
-                  <p class="muted small">Incluye preguntas base de estilo caso clínico EsSalud más las que añadas manualmente o importes.</p>
+                  <p class="muted small">Incluye preguntas verificadas con explicación detallada, el Banco Histórico Qx Medic y las que añadas o importes.</p>
                 </div>
                 <button id="exportBankJsonBtn" class="btn btn-ghost btn-sm" type="button">Descargar banco JSON</button>
               </div>
               <div id="bankBreakdownGrid" class="bank-grid"></div>
+            </div>
+            </div>
+
+            <div id="quizBrowseTab" class="quiz-tab-panel hidden">
+              <div class="card toolbar-card">
+                <div class="toolbar-grid">
+                  <div class="search-wrap">
+                    <svg class="search-icon" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+                    <input id="browseSearchInput" type="search" class="input input-search" placeholder="Buscar por palabra clave, año (ej. 2022) o tema...">
+                  </div>
+                  <select id="browseAreaFilter" class="select" aria-label="Filtrar banco por área">
+                    <option value="ALL">Todas las áreas</option>
+                  </select>
+                  <select id="browseKeyFilter" class="select" aria-label="Filtrar por clave">
+                    <option value="ALL">Todas (con y sin clave)</option>
+                    <option value="with_key">Solo con clave</option>
+                    <option value="no_key">Solo sin clave aún</option>
+                    <option value="qxmedic">Solo Qx Medic PDF</option>
+                  </select>
+                </div>
+                <div class="toolbar-actions">
+                  <span id="browseCountLabel" class="muted small">0 preguntas</span>
+                  <div class="btn-row">
+                    <button id="browsePrevPageBtn" class="btn btn-outline btn-sm" type="button">Anterior</button>
+                    <span id="browsePageLabel" class="small strong">Pág. 1</span>
+                    <button id="browseNextPageBtn" class="btn btn-outline btn-sm" type="button">Siguiente</button>
+                  </div>
+                </div>
+              </div>
+              <div id="browseListContainer" class="browse-list"></div>
             </div>
           </div>
 
@@ -400,6 +454,27 @@
                   <div id="expDistractorsWrap" class="exp-distractors">
                     <h4>Descarte de distractores principales</h4>
                     <ul id="expDistractorsList"></ul>
+                  </div>
+                </div>
+
+                <div id="qAssignKeyBox" class="assign-key-box hidden">
+                  <div class="exp-header">
+                    <strong>Esta pregunta del banco histórico no traía clave impresa</strong>
+                    <span class="muted small">Asigna la clave oficial y se guardará automáticamente</span>
+                  </div>
+                  <div class="assign-key-row">
+                    <span class="small strong">Clave correcta:</span>
+                    <div id="assignKeyButtons" class="btn-row wrap">
+                      <button type="button" class="btn btn-outline btn-sm" data-assign-key="0">A</button>
+                      <button type="button" class="btn btn-outline btn-sm" data-assign-key="1">B</button>
+                      <button type="button" class="btn btn-outline btn-sm" data-assign-key="2">C</button>
+                      <button type="button" class="btn btn-outline btn-sm" data-assign-key="3">D</button>
+                      <button type="button" class="btn btn-outline btn-sm" data-assign-key="4">E</button>
+                    </div>
+                  </div>
+                  <textarea id="assignKeyNote" class="textarea" rows="2" placeholder="Nota o explicación breve opcional (se exporta a Anki y Obsidian)..."></textarea>
+                  <div class="btn-row">
+                    <button id="saveAssignedKeyBtn" type="button" class="btn btn-primary btn-sm">Guardar clave</button>
                   </div>
                 </div>
 
@@ -516,6 +591,40 @@
           </div>
 
           <div id="errorsListContainer" class="errors-list"></div>
+        </section>
+
+        <!-- MÓDULO: ESQUEMAS, CUADROS, RESÚMENES Y NEMOTECNIAS -->
+        <section id="module-atlas" class="module" aria-label="Miniesquemas, cuadros comparativos, miniresúmenes y nemotecnias">
+          <div class="card toolbar-card">
+            <div class="toolbar-grid">
+              <div class="search-wrap">
+                <svg class="search-icon" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+                <input id="atlasSearchInput" type="search" class="input input-search" placeholder="Buscar esquema, tabla, fármaco o nemotecnia (ej. HPP, RCP, CURB)...">
+              </div>
+              <select id="atlasAreaFilter" class="select" aria-label="Filtrar atlas por área">
+                <option value="ALL">Todas las áreas</option>
+              </select>
+              <select id="atlasTypeFilter" class="select" aria-label="Filtrar por tipo de recurso">
+                <option value="ALL">Todos los recursos</option>
+                <option value="schemes">Miniesquemas / Algoritmos</option>
+                <option value="tables">Cuadros comparativos</option>
+                <option value="summaries">Miniresúmenes</option>
+                <option value="mnemonics">Nemotecnias</option>
+              </select>
+            </div>
+            <div class="toolbar-actions">
+              <div class="segmented" id="atlasTabs">
+                <button class="seg-btn active" type="button" data-atlas-tab="ALL">Todo</button>
+                <button class="seg-btn" type="button" data-atlas-tab="schemes">Miniesquemas</button>
+                <button class="seg-btn" type="button" data-atlas-tab="tables">Cuadros</button>
+                <button class="seg-btn" type="button" data-atlas-tab="summaries">Miniresúmenes</button>
+                <button class="seg-btn" type="button" data-atlas-tab="mnemonics">Nemotecnias</button>
+              </div>
+              <span id="atlasCountLabel" class="muted small">0 recursos</span>
+            </div>
+          </div>
+
+          <div id="atlasContentContainer" class="atlas-container"></div>
         </section>
 
         <!-- MÓDULO 5: EXPORTACIÓN DIRECTA A ANKI Y OBSIDIAN -->
@@ -721,12 +830,12 @@
   <!-- Contenedor Toast -->
   <div id="toastContainer" class="toast-container" aria-live="polite" aria-atomic="true"></div>
 
-  <script src="data-topics.js"></script>
-  <script src="data-questions.js"></script>
-    <script src="data-qxmedic.js"></script>
-  <script src="data-atlas.js"></script>
-  <script src="storage.js"></script>
-  <script src="exports.js"></script>
-  <script src="app.js"></script>
+  <script src="js/data-topics.js"></script>
+  <script src="js/data-questions.js"></script>
+  <script src="js/data-qxmedic.js"></script>
+  <script src="js/data-atlas.js"></script>
+  <script src="js/storage.js"></script>
+  <script src="js/exports.js"></script>
+  <script src="js/app.js"></script>
 </body>
 </html>
